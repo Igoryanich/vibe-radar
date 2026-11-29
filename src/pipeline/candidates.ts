@@ -117,7 +117,9 @@ export function buildCandidates(db: Db, cfg: Config): ProjectInput[] {
       };
     });
     const v: Velocity = { stars_24h: 0, stars_week: 0, hn_points: 0, reddit_upvotes: 0, hf_likes_24h: 0, platforms: 0, mentions: mentions.length, measured: false };
-    const platforms = new Set<string>([...items.map((i) => i.source), ...mentions.map((m) => m.platform)]);
+    // A skills.sh listing counts as a mention, not as another platform: the catalogue lists every repo with
+    // installs, and installs are gamed, so it must not outrank measured star growth.
+    const platforms = new Set<string>([...items.map((i) => i.source), ...mentions.map((m) => m.platform)].filter((p) => p !== "skills"));
     v.platforms = platforms.size;
     for (const it of items) {
       const d = it.metrics.delta_24h ?? {};

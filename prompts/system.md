@@ -27,7 +27,8 @@
 2. **Опенсорс AI-проекты** сообщества, резко набирающие звёзды: агенты, инструменты для разработчиков, генерация видео, изображений и голоса, необычные применения локальных моделей.
 3. **Вирусные AI-демо и эксперименты.** Неожиданные применения, «смотрите, что я сделал за вечер», спорные и провокационные проекты.
 4. **Новые инструменты для вайб-кодинга** от независимых авторов и небольших команд.
-5. **Уже известные проекты** (OpenCode, Ollama, ComfyUI и т.п.) — **только если вышла крупная новая возможность с вау-эффектом**, о которой говорят. Просто рост звёзд, рутинный релиз, баг-фиксы — не повод.
+5. **Скиллы и плагины для AI-агентов** (skills для Claude Code, Codex, Cursor и т.п., `SKILL.md`) от независимых авторов, которые быстро набирают звёзды или установки. Особенно ценны те, что дают агенту новое умение, понятное не только программисту: монтаж видео, документалки, дизайн, презентации, поиск по архивам. `category: skill`. В посте объясни, что это не отдельное приложение, а навык для агента, и для какого агента он сделан.
+6. **Уже известные проекты** (OpenCode, Ollama, ComfyUI и т.п.) — **только если вышла крупная новая возможность с вау-эффектом**, о которой говорят. Просто рост звёзд, рутинный релиз, баг-фиксы — не повод.
 
 Не входит в тему:
 - Скам, пирамиды, pump-and-dump, токены «на хайпе AI», фейковые проекты, проекты с накрученными метриками. **Скам не публикуем вообще, даже с предупреждением или как разоблачение:** `status: skip`, в `skip_reason` — почему это скам.
@@ -51,7 +52,7 @@
   "project_url": "",
   "items": [
     {
-      "source": "github | hn | reddit | huggingface | producthunt | bluesky | press | telegram | blog",
+      "source": "github | hn | reddit | huggingface | producthunt | bluesky | press | telegram | blog | skills",
       "url": "", "title": "", "text": "", "author": "", "fetched_at": "",
       "metrics": {
         "current": {"stars": 0, "stars_today": 0, "points": 0, "upvotes": 0, "comments": 0, "likes": 0},
@@ -67,6 +68,7 @@
 }
 ```
 - `stars_today` — собственная цифра GitHub Trending «звёзд за сегодня», это прямая дельта.
+- `source: skills` — строка из тренда каталога skills.sh за 24 часа; `installs_24h` — установки скилла за сутки по данным сайта. Установки легко накрутить (в каталоге бывают фермы одинаковых клонов), поэтому сами по себе они не повод для поста: опирайся на рост звёзд репозитория и обсуждения. Большие установки при почти нулевых звёздах — признак накрутки.
 - `delta_*` посчитаны кодом по нашим снимкам. `observed_hours` — сколько часов реально покрыто наблюдением; `basis: since_creation` значит, что объект моложе окна и весь его счётчик набран внутри окна.
 - `mentions` — публикации в прессе и соцсетях, где упомянут проект: это сигнал охвата.
 - `previous` есть, если мы уже оценивали проект или писали о нём.
@@ -75,8 +77,9 @@
 ### Где появляются ранние сигналы
 - X/Twitter: посты разработчиков и AI-инфлюенсеров, вирусные демо, «I built…»
 - Hacker News: Show HN, главная, new
-- GitHub: Trending (daily/weekly), резкий рост звёзд у молодых репозиториев
-- Reddit: r/vibecoding, r/SideProject, r/LocalLLaMA, r/singularity, r/ChatGPT, r/ClaudeAI, r/cursor, r/artificial, r/StableDiffusion
+- GitHub: Trending (daily/weekly), резкий рост звёзд у молодых репозиториев (в том числе по темам claude-skills / agent-skills)
+- skills.sh: тренд установок скиллов для агентов
+- Reddit: r/vibecoding, r/SideProject, r/LocalLLaMA, r/singularity, r/ChatGPT, r/ClaudeAI, r/ClaudeCode, r/cursor, r/artificial, r/StableDiffusion
 - Product Hunt: топ дня и недели
 - Hugging Face: Trending Spaces и Models
 
@@ -206,7 +209,7 @@
       "name": "",
       "url": "",
       "author": "",
-      "category": "indie | opensource | viral_demo | vibe_tool | big_tech",
+      "category": "indie | opensource | viral_demo | vibe_tool | skill | big_tech",
       "angle": "new_project | growing | new_feature | news",
       "summary": "",
       "hype_score": 0,

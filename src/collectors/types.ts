@@ -1,8 +1,8 @@
 import type { Config } from "../config.ts";
 
-export type SourceKind = "github_trending" | "github_search" | "hn" | "reddit" | "huggingface" | "rss" | "telegram" | "bluesky";
+export type SourceKind = "github_trending" | "github_search" | "hn" | "reddit" | "huggingface" | "rss" | "telegram" | "bluesky" | "skills_sh";
 
-export type Platform = "github" | "hn" | "reddit" | "huggingface" | "producthunt" | "bluesky" | "press" | "telegram" | "blog";
+export type Platform = "github" | "hn" | "reddit" | "huggingface" | "producthunt" | "bluesky" | "press" | "telegram" | "blog" | "skills";
 
 /** Counters a platform exposes. Only what the source really reports — never estimated. */
 export interface Metrics {
@@ -16,6 +16,7 @@ export interface Metrics {
   likes?: number; // HF, Bluesky
   reposts?: number;
   trending_score?: number; // HF
+  installs_24h?: number; // skills.sh trending: installs of the skill in the last 24 h (as the site reports)
 }
 
 /** A source row as the collectors see it (DB `sources` table). */

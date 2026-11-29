@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseTrending } from "../src/collectors/github.ts";
 import { parseHf, parseHn, parseReddit, parseRedditFeed } from "../src/collectors/social.ts";
+import { parseSkillsSh } from "../src/collectors/skills.ts";
 import { computeDelta, growthRatio } from "../src/metrics.ts";
 import { itemProjectKey, looksAiRelated, nameMentioned, projectKeyOf } from "../src/projects.ts";
 import { bareLinks, checkPost, cyrillicShare, ourPostLinksElsewhere, figuresIn, htmlProblems, unknownFigures, visibleLength } from "../src/textcheck.ts";
@@ -156,4 +157,24 @@ test("bareLinks: tool names and the input's own hosts are fine, foreign domains 
 test("a link labelled «наш пост» must point to our Telegram post, not to the project", () => {
   const html = `<a href="https://github.com/a/b">→ проект</a> · <a href="https://github.com/a/b">наш пост</a> · <a href="https://t.me/c/123/45">наш пост</a>`;
   assert.deepEqual(ourPostLinksElsewhere(html), ["https://github.com/a/b"]);
+});
+
+test("parseSkillsSh: one item per repo, linked to the repo; clone farms dropped", () => {
+  const row = (source: string, skillId: string, installs: number) =>
+    `{\\"source\\":\\"${source}\\",\\"skillId\\":\\"${skillId}\\",\\"name\\":\\"${skillId}\\",\\"installs\\":${installs}}`;
+  const html = `<script>self.__next_f.push([1,"[${[
+    row("dorm/doc-skill", "documentary", 900),
+    row("dorm/doc-skill", "maps", 300),
+    row("proseify.xyz", "anti-prose-slop", 500),
+    row("a/superpowers", "ai-video", 29000), row("b/superpowers", "ai-video", 28000), row("c/superpowers", "ai-video", 27000),
+    row("obra/superpowers", "systematic-debugging", 1200), row("obra/superpowers", "brainstorming", 800), row("obra/superpowers", "ai-video", 100),
+    row("d/superpowers", "ai-video", 26000), row("d/superpowers", "agent-browser", 500),
+  ].join(",")}]"])</script>`;
+  const items = parseSkillsSh(html);
+  assert.deepEqual(items.map((i) => i.link), ["https://github.com/obra/superpowers", "https://github.com/dorm/doc-skill", "https://proseify.xyz"]);
+  const doc = items[1];
+  assert.equal(doc.url, "https://www.skills.sh/dorm/doc-skill/documentary");
+  assert.equal(doc.metrics.installs_24h, 900);
+  assert.equal(itemProjectKey(doc, false), "gh:dorm/doc-skill");
+  assert.match(doc.text, /documentary \(900 installs\), maps \(300 installs\)/);
 });

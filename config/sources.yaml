@@ -1,8 +1,8 @@
 # Source registry. Edit freely: the file is synced into the DB on every run;
 # a source removed here is disabled (its history is kept).
 #
-# kind      — collector: github_trending | github_search | hn | reddit | huggingface | rss | telegram | bluesky
-# platform  — where it is from (shown to the model): github | hn | reddit | huggingface | producthunt | bluesky | press | telegram | blog
+# kind      — collector: github_trending | github_search | hn | reddit | huggingface | rss | telegram | bluesky | skills_sh
+# platform  — where it is from (shown to the model): github | hn | reddit | huggingface | producthunt | bluesky | press | telegram | blog | skills
 # focused   — true = an AI-only source, no keyword pre-filter; false = general source, only AI-related items are kept
 #
 # Not collected (no free, stable API): X/Twitter, TikTok, Instagram, YouTube view counts, Discord.
@@ -36,6 +36,17 @@ sources:
     platform: github
     url: https://api.github.com/search/repositories
 
+  # ── Agent skills (Claude Code / Codex / Cursor skills, added 2026-11-29) ───────────────────────────────
+  # Skills live in small repos that rarely reach Trending; topic searches catch them young. Search API with the
+  # workflow token: 30 requests/min, so a handful of extra queries is free.
+  - { key: gh-skills-claude, name: "GitHub young repos: topic:claude-skills", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:claude-skills" } }
+  - { key: gh-skills-agent, name: "GitHub young repos: topic:agent-skills", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:agent-skills" } }
+  - { key: gh-skills-claude1, name: "GitHub young repos: topic:claude-skill", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:claude-skill" } }
+  - { key: gh-skills-name, name: "GitHub young repos: skill in name + topic:claude-code", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "skill in:name topic:claude-code" } }
+  - { key: gh-skills-readme, name: "GitHub young repos: SKILL.md + claude in readme", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "\"SKILL.md\" claude in:readme" } }
+  # skills.sh: the biggest skills catalogue; its 24h trending list (installs, gamed by clone farms — see collectors/skills.ts).
+  - { key: skills-sh-trending, name: skills.sh trending (24h), kind: skills_sh, platform: skills, url: "https://www.skills.sh/trending", focused: true }
+
   # ── Hacker News (Algolia API: points + comments) ───────────────────────────────────────
   - key: hn-show
     name: Show HN
@@ -49,10 +60,11 @@ sources:
     platform: hn
     url: https://hn.algolia.com/api/v1/search?tags=front_page
     config: { min_points: 50 }
+  - { key: hn-skills, name: "HN: Claude / agent skills", kind: hn, platform: hn, url: "https://hn.algolia.com/api/v1/search?query=skill&tags=story", config: { min_points: 10 } }
 
   # ── Reddit: anonymous JSON is blocked and RSS allows ~1 request/minute, so few multireddit feeds ──
   # Small vibe-coding subs get their own feed: in one big multireddit the large subs crowd them out of the top 100.
-  - { key: r-vibe-multi, name: "r/vibecoding+cursor+ClaudeAI", kind: reddit, platform: reddit, url: "https://www.reddit.com/r/vibecoding+cursor+ClaudeAI/top/.rss?t=day&limit=100", focused: true }
+  - { key: r-vibe-multi, name: "r/vibecoding+cursor+ClaudeAI+ClaudeCode", kind: reddit, platform: reddit, url: "https://www.reddit.com/r/vibecoding+cursor+ClaudeAI+ClaudeCode/top/.rss?t=day&limit=100", focused: true }
   - { key: r-ai-multi, name: "r/LocalLLaMA+singularity+ChatGPT+artificial+StableDiffusion", kind: reddit, platform: reddit, url: "https://www.reddit.com/r/LocalLLaMA+singularity+ChatGPT+artificial+StableDiffusion/top/.rss?t=day&limit=100", focused: true }
   - { key: r-sideproject, name: r/SideProject, kind: reddit, platform: reddit, url: "https://www.reddit.com/r/SideProject/top/.rss?t=day&limit=100" }
 

@@ -20,6 +20,11 @@ collect (`pipeline/collect.ts`, `collectors/*`) → refresh tracked repos → `c
 deltas from `snapshots`, pre-rank) → `scan.ts` (model verdicts) → `editorial.ts` (code thresholds, write,
 check, queue) → `digest.ts` (daily digest after DIGEST_HOUR_LOCAL, then the weekly top of 7 days) → `publish.ts` (Telegram queue) → prune.
 
+Agent skills (added 2026-11-29, owner's request): topic searches on GitHub (`gh-skills-*` in `sources.yaml`) and the
+skills.sh 24h trending page (`collectors/skills.ts`, platform `skills`, context only — a listing links to the repo,
+whose stars are measured as usual). skills.sh installs are gamed by clone farms: clones are dropped in the parser,
+and a listing counts as a mention but not as an extra platform in `preScore`. Scan category `skill`.
+
 ## Editorial invariants (do not weaken without the owner's say)
 
 - Velocity comes only from measured counters (`metrics.ts`); never extrapolated.

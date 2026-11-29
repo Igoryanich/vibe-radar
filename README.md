@@ -9,8 +9,9 @@
 ## Как это работает
 
 ```
-~30 источников: GitHub Trending + молодые репозитории (Search API), Hacker News (Algolia),
-Reddit (9 сабреддитов), Hugging Face trending Spaces, Product Hunt, Bluesky, пресса (RSS)
+~40 источников: GitHub Trending + молодые репозитории (Search API, в том числе скиллы для агентов
+по темам claude-skills / agent-skills), тренд скиллов skills.sh, Hacker News (Algolia),
+Reddit (10 сабреддитов), Hugging Face trending Spaces, Product Hunt, Bluesky, пресса (RSS)
  → одна вещь на разных площадках = один проект (репо + Show HN + тред на Reddit + Space)
  → снимки счётчиков каждый час → прирост звёзд/очков/апвоутов за 24 и 72 часа    (код, без AI)
  → предварительный отбор: топ-30 самых быстрых AI-проектов

@@ -9,7 +9,7 @@ import { systemPrompt } from "../prompt.ts";
 import { nowIso } from "../util.ts";
 import { buildCandidates, type ProjectInput } from "./candidates.ts";
 
-export const SCAN_VERSION = 4;
+export const SCAN_VERSION = 5;
 // Oldest scan version whose verdicts follow the current channel concept (the weekly digest looks back 7 days,
 // so it must not drop a week of verdicts every time the prompt version is bumped).
 export const CONCEPT_VERSION = 3;
@@ -26,7 +26,7 @@ const stage = z.string().transform((s, ctx) => {
   return z.NEVER;
 });
 
-const CATEGORIES = ["indie", "opensource", "big_tech", "viral_demo", "vibe_tool"] as const;
+const CATEGORIES = ["indie", "opensource", "big_tech", "viral_demo", "vibe_tool", "skill"] as const;
 type Category = (typeof CATEGORIES)[number];
 
 const ANGLES = ["new_project", "growing", "new_feature", "news"] as const;

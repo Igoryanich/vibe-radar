@@ -7,8 +7,8 @@ import { nowIso } from "./util.ts";
 const seedSchema = z.object({
   key: z.string().regex(/^[a-z0-9_-]+$/),
   name: z.string(),
-  kind: z.enum(["github_trending", "github_search", "hn", "reddit", "huggingface", "rss", "telegram", "bluesky"]),
-  platform: z.enum(["github", "hn", "reddit", "huggingface", "producthunt", "bluesky", "press", "telegram", "blog"]),
+  kind: z.enum(["github_trending", "github_search", "hn", "reddit", "huggingface", "rss", "telegram", "bluesky", "skills_sh"]),
+  platform: z.enum(["github", "hn", "reddit", "huggingface", "producthunt", "bluesky", "press", "telegram", "blog", "skills"]),
   url: z.string().url(),
   focused: z.boolean().default(false),
   enabled: z.boolean().default(true),

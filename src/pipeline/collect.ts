@@ -10,7 +10,8 @@ import { canonicalUrl, hoursAgo, nowIso, sleep } from "../util.ts";
 // Platforms where an old item can suddenly take off (a repo from last year hitting Trending).
 const EVERGREEN: Platform[] = ["github", "huggingface"];
 // Platforms whose items are coverage of a project, never the project itself.
-const CONTEXT_ONLY: Platform[] = ["press", "blog", "telegram", "bluesky"];
+// A skills.sh listing is a mention of the skill's repo (its own URL is a catalogue page, not a project).
+const CONTEXT_ONLY: Platform[] = ["press", "blog", "telegram", "bluesky", "skills"];
 
 function sameMetrics(a: Metrics, b: Metrics) {
   return JSON.stringify(a) === JSON.stringify(b);
