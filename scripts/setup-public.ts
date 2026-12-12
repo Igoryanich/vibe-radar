@@ -53,7 +53,24 @@ if (chat?.is_forum && chatAdmin && chatMember?.can_manage_topics) {
     topicLink[t.name] = chat.username ? `https://t.me/${chat.username}/${topic.message_thread_id}` : `https://t.me/c/${String(chat.id).replace(/^-100/, "")}/${topic.message_thread_id}`;
     console.log("topic created:", t.name);
   }
-} else console.log("topics skipped (chat is not a forum, or the bot is not an admin with «Управление темами»)");
+} else if (chat && chatAdmin) {
+  // Discussion groups of channels cannot have topics (Telegram, 2026-12): one pinned guide with hashtags instead.
+  const guide = [
+    "👋 Привет! Это чат канала Ai Weekly.",
+    "",
+    "Чтобы всё легко находилось, ставьте хештег:",
+    "🔎 #находка — нейросеть или проект для следующего топа (ссылка + чем удивило). Лучшие войдут в видео, и я назову, кто нашёл.",
+    "🛠 #помогите — не получается запустить: проект, система (Windows / Mac), что делали, текст ошибки или скриншот.",
+    "🎨 #результат — покажите, что получилось (например, видео с героиней, которая повторяет мимику 😄).",
+    "",
+    "⚠️ Никогда не присылайте ключи, пароли и токены.",
+    "",
+    "Правила: без спама и оскорблений; реклама своих проектов — только с #находка и не чаще раза в неделю; ссылки — на официальные сайты и GitHub; без пиратки, взломов и чужих личных данных. Вопрос новичка — это нормально.",
+  ].join("\n");
+  const msg = await tg.call<{ message_id: number }>("sendMessage", { chat_id: chat.id, text: guide });
+  await tg.call("pinChatMessage", { chat_id: chat.id, message_id: msg.message_id, disable_notification: true }).catch((e) => console.log("pin in chat failed:", String(e)));
+  console.log("chat guide posted and pinned:", msg.message_id);
+} else console.log("chat skipped: bot is not an admin there");
 
 const a = (href: string | undefined, label: string) => (href ? `<a href="${href}">${label}</a>` : label);
 
@@ -62,13 +79,13 @@ const caption = [
   "👋 Это Telegram-канал <b>Ai Weekly</b> с YouTube. Здесь — ссылки на нейросети из роликов, новые находки и обсуждение ваших экспериментов.",
   "",
   "🔎 <b>Следующий топ собираете вы</b>",
-  `Нашли нейросеть или проект, который вас удивил? Киньте в чат, в раздел ${a(topicLink["🔎 Находки"], "«🔎 Находки»")}. Самые интересные войдут в следующее видео — и я назову, кто их нашёл.`,
+  `Нашли нейросеть или проект, который вас удивил? Киньте в ${a(chatLink || undefined, "чат")} с хештегом #находка. Самые интересные войдут в следующее видео — и я назову, кто их нашёл.`,
   "",
-  "💬 <b>Куда писать:</b>",
-  `• Нашли проект → ${a(topicLink["🔎 Находки"], "🔎 Находки")}`,
-  `• Не получается запустить → ${a(topicLink["🛠 Не запускается"], "🛠 Не запускается")}`,
-  `• Хотите показать результат → ${a(topicLink["🎨 Что получилось"], "🎨 Что получилось")}`,
-  `• Просто поговорить → ${a(topicLink["💬 Болталка"], "💬 Болталка")}`,
+  "💬 <b>В чате:</b>",
+  "• #находка — проект для следующего топа",
+  "• #помогите — не получается запустить",
+  "• #результат — покажите, что получилось",
+  "• или просто пообщаться",
   "",
   `${a(chatLink || undefined, "Чат")} · ${a(YOUTUBE, "YouTube")}`,
 ].join("\n");
@@ -106,7 +123,7 @@ const first = [
   "• если есть Claude Code → pixelcore",
   "• запустить нейросеть на своём ПК → Magnitude",
   "",
-  `💬 Что из этого попробовали бы первым? А если нашли что-то интереснее — киньте в ${a(topicLink["🔎 Находки"], "«🔎 Находки»")}.`,
+  "💬 Что из этого попробовали бы первым? Пишите в комментариях. А если нашли что-то интереснее — киньте в чат с хештегом #находка.",
 ].join("\n");
 const firstId = await tg.send(channel, first);
 console.log("first post:", firstId);
