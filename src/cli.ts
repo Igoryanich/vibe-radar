@@ -1,5 +1,6 @@
 import { config } from "./config.ts";
 import { runCycle } from "./cycle.ts";
+import { maybePublic } from "./pipeline/public.ts";
 import { Db } from "./db.ts";
 import { Llm } from "./llm.ts";
 import { log } from "./log.ts";
@@ -21,6 +22,7 @@ const HELP = `Usage: node src/cli.ts <command>
   posts-queue         choose and write this run's posts
   digest              build today's digest now (ignores the hour)
   weekly              build the weekly digest (top of the last 7 days) now
+  public              write the public «Ai Weekly» issue now (PUBLIC_DRY_RUN decides if it is sent)
   publish             deliver pending publications
   posts [n]           print the latest n generated texts
   projects [n]        print the latest scan verdicts
@@ -56,6 +58,9 @@ try {
       break;
     case "weekly":
       console.log(await maybeWeekly(db, llm, config, true));
+      break;
+    case "public":
+      console.log(await maybePublic(db, llm, config, true));
       break;
     case "publish":
       console.log(await drain(db, config, tg()));

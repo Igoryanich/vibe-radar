@@ -97,6 +97,19 @@ const schema = z.object({
   DRY_RUN: bool.transform((v) => v ?? true),
   TELEGRAM_BOT_TOKEN: str(),
   TELEGRAM_CHANNEL_ID: str(),
+  // --- Public channel «Ai Weekly» (one daily issue built from all radars; separate from this channel's own posts)
+  PUBLIC_CHANNEL_ID: str("-1005963313980"),
+  // Test mode for the public issue only: drafts are stored, nothing is sent. Independent of DRY_RUN.
+  PUBLIC_DRY_RUN: bool.transform((v) => v ?? true),
+  PUBLIC_HOUR_LOCAL: int(18),
+  PUBLIC_MAX_CHARS: int(2600),
+  PUBLIC_PROMPT_FILE: str("prompts/public.md"),
+  // State of the sister radars (public `state` branches); a source older than PUBLIC_STALE_HOURS is left out.
+  PUBLIC_SKILL_DB_URL: str("https://raw.githubusercontent.com/Igoryanich/skill-radar/state/radar.db"),
+  PUBLIC_NEWS_URL: str(""),
+  PUBLIC_STALE_HOURS: int(30),
+  // A project shown in the public channel is not shown again for this many days.
+  PUBLIC_REPEAT_DAYS: int(14),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional().default("info"),
 });
 

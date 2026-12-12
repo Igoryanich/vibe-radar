@@ -6,6 +6,7 @@ import { collectAll, refreshTrackedRepos } from "./pipeline/collect.ts";
 import { maybeDigest, maybeWeekly } from "./pipeline/digest.ts";
 import { queuePosts } from "./pipeline/editorial.ts";
 import { prune, sourceHealth } from "./pipeline/maintenance.ts";
+import { maybePublic } from "./pipeline/public.ts";
 import { drain } from "./pipeline/publish.ts";
 import { scan } from "./pipeline/scan.ts";
 import { Telegram } from "./telegram.ts";
@@ -38,6 +39,7 @@ export async function runCycle(db: Db, cfg: Config): Promise<Record<string, unkn
     await stage("posts", () => queuePosts(db, llm, cfg));
     await stage("digest", () => maybeDigest(db, llm, cfg));
     await stage("weekly", () => maybeWeekly(db, llm, cfg));
+    await stage("public", () => maybePublic(db, llm, cfg));
   } else stats.llm = "GEMINI_API_KEY not set — scan and writing skipped";
   await stage("publish", () => drain(db, cfg, tg));
   await stage("health", () => sourceHealth(db));

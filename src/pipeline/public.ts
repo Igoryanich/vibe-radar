@@ -1,0 +1,152 @@
+// The public «Ai Weekly» channel: once a day, one issue built from all radars —
+// GitHub projects from this radar, one agent skill from skill-radar, one news item (when a news feed is set).
+// It is separate from this radar's own posts: own schedule, prompt, publication key and repeat list.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
+import type { Config } from "../config.ts";
+import { Db, json } from "../db.ts";
+import type { Llm } from "../llm.ts";
+import { errMsg, log } from "../log.ts";
+import { ruDate } from "../prompt.ts";
+import { checkPost, normalizeLink } from "../textcheck.ts";
+import { hoursAgo, localDate, localHour, nowIso } from "../util.ts";
+import { allowedLinks, currentScan, type ProjectRow, selectedItem, trustedFacts } from "./editorial.ts";
+
+const COLS = "id, key, name, url, scan, hype_score, stage, status, post_count, last_post_at, last_post_message_id, published_metrics";
+const USED_KEY = "public:used";
+
+const answerSchema = z.object({ text: z.string().min(1), used_keys: z.array(z.string()) });
+
+type Item = ReturnType<typeof selectedItem> & { project_key: string };
+
+/** Facts for the writer: the radar's verdict and measured counters, without links to the private channel. */
+function toItem(db: Db, p: ProjectRow, cfg: Config): Item {
+  const { previous_post: _drop, ...rest } = selectedItem(db, { ...p, post_count: 0 }, cfg) as ReturnType<typeof selectedItem> & { previous_post?: unknown };
+  return { ...rest, project_key: p.key } as Item;
+}
+
+function usedRecently(db: Db, cfg: Config): Set<string> {
+  const used = json<Record<string, string>>(db.kvGet(USED_KEY), {});
+  const since = hoursAgo(24 * cfg.PUBLIC_REPEAT_DAYS);
+  return new Set(Object.entries(used).filter(([, at]) => at >= since).map(([k]) => k));
+}
+
+function rememberUsed(db: Db, cfg: Config, keys: string[]) {
+  const used = json<Record<string, string>>(db.kvGet(USED_KEY), {});
+  const since = hoursAgo(24 * cfg.PUBLIC_REPEAT_DAYS);
+  const kept = Object.fromEntries(Object.entries(used).filter(([, at]) => at >= since));
+  for (const k of keys) kept[k] = nowIso();
+  db.kvSet(USED_KEY, JSON.stringify(kept));
+}
+
+/** Top fresh projects of one radar database that the public channel has not shown yet. */
+function candidates(db: Db, cfg: Config, opts: { limit: number; checkVersion: boolean; skip: Set<string> }): ProjectRow[] {
+  return db
+    .all<ProjectRow>(
+      `SELECT ${COLS} FROM projects WHERE merged_into IS NULL AND last_scan_at >= ? AND status IN ('publish_post','digest_only')
+         AND hype_score >= ? ORDER BY hype_score DESC, last_scan_at DESC LIMIT 40`,
+      hoursAgo(cfg.PUBLIC_STALE_HOURS + 12), cfg.DIGEST_THRESHOLD,
+    )
+    .filter((p) => !opts.skip.has(p.key) && (!opts.checkVersion || currentScan(p)))
+    .slice(0, opts.limit);
+}
+
+/** skill-radar's state database (its public `state` branch), or null when unavailable or stale. */
+async function skillDb(cfg: Config): Promise<{ db: Db } | { skipped: string }> {
+  if (!cfg.PUBLIC_SKILL_DB_URL) return { skipped: "no skill source" };
+  try {
+    const res = await fetch(cfg.PUBLIC_SKILL_DB_URL, { signal: AbortSignal.timeout(60_000) });
+    if (!res.ok) return { skipped: `skill db HTTP ${res.status}` };
+    const path = join(tmpdir(), `skill-radar-${Date.now()}.db`);
+    writeFileSync(path, Buffer.from(await res.arrayBuffer()));
+    const db = new Db(path);
+    const last = db.get<{ at: string | null }>("SELECT MAX(last_scan_at) AS at FROM projects")?.at;
+    if (!last || last < hoursAgo(cfg.PUBLIC_STALE_HOURS)) return { skipped: `skill radar stale (last scan ${last})` };
+    return { db };
+  } catch (e) {
+    return { skipped: `skill db: ${errMsg(e)}` };
+  }
+}
+
+type News = { key: string; title: string; summary?: string; url: string; published_at?: string };
+
+/** Optional news feed (JSON array). Missing or stale → no news section. */
+async function newsItems(cfg: Config, skip: Set<string>): Promise<News[]> {
+  if (!cfg.PUBLIC_NEWS_URL) return [];
+  try {
+    const res = await fetch(cfg.PUBLIC_NEWS_URL, { signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) return [];
+    const list = (await res.json()) as News[];
+    const since = hoursAgo(cfg.PUBLIC_STALE_HOURS);
+    return list.filter((n) => n.url && n.title && (!n.published_at || n.published_at >= since) && !skip.has(`news:${n.url}`))
+      .map((n) => ({ ...n, key: `news:${n.url}` }))
+      .slice(0, 5);
+  } catch (e) {
+    log.warn("public news feed failed", { err: errMsg(e) });
+    return [];
+  }
+}
+
+function systemPrompt(cfg: Config, day: string): string {
+  const file = existsSync(cfg.PUBLIC_PROMPT_FILE) ? readFileSync(cfg.PUBLIC_PROMPT_FILE, "utf8") : "";
+  if (!file) throw new Error(`no prompt at ${cfg.PUBLIC_PROMPT_FILE}`);
+  const vars: Record<string, string> = { DATE: ruDate(day), MAX_CHARS: String(cfg.PUBLIC_MAX_CHARS) };
+  return file.replace(/\{\{([A-Z_]+)\}\}/g, (m, name: string) => {
+    if (!(name in vars)) throw new Error(`prompt variable ${m} has no value`);
+    return vars[name];
+  });
+}
+
+/** Once a day after PUBLIC_HOUR_LOCAL: write the public issue and queue it for the public channel. */
+export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, now = Date.now()) {
+  if (!cfg.PUBLIC_CHANNEL_ID) return { skipped: "no public channel" };
+  const doneKey = `public:last:${cfg.PUBLIC_DRY_RUN ? "dry-run" : "live"}`;
+  const day = localDate(cfg.TIMEZONE, new Date(now));
+  if (!force && localHour(cfg.TIMEZONE, new Date(now)) < cfg.PUBLIC_HOUR_LOCAL) return { skipped: "not yet" };
+  if (!force && db.kvGet(doneKey) === day) return { skipped: "already done today" };
+
+  const skip = usedRecently(db, cfg);
+  const github = candidates(db, cfg, { limit: 6, checkVersion: true, skip }).map((p) => toItem(db, p, cfg));
+  if (github.length < 2) {
+    db.kvSet(doneKey, day);
+    return { skipped: `only ${github.length} fresh projects` };
+  }
+  const sk = await skillDb(cfg);
+  const skills = "db" in sk ? candidates(sk.db, cfg, { limit: 4, checkVersion: false, skip }).map((p) => toItem(sk.db, p, cfg)) : [];
+  const news = await newsItems(cfg, skip);
+
+  const all = [...github, ...skills];
+  const links = allowedLinks(all);
+  for (const n of news) links.add(normalizeLink(n.url));
+  const facts = { radar: trustedFacts(all), news };
+  const keys = new Set([...all.map((x) => x.project_key), ...news.map((n) => n.key)]);
+  const user =
+    `GITHUB_CANDIDATES:\n${JSON.stringify(github)}\n\nSKILL_CANDIDATES:\n${JSON.stringify(skills)}\n\nNEWS_CANDIDATES:\n${JSON.stringify(news)}`;
+
+  let note = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await llm.json({ system: systemPrompt(cfg, day), user: user + note, schema: answerSchema, tier: "editor", maxTokens: 4096, temperature: 0.5 });
+    const text = r.text.trim();
+    const problems = checkPost(text, { maxChars: cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
+    const used = r.used_keys.filter((k) => keys.has(k));
+    if (!used.length) problems.push("used_keys пуст или не из входа");
+    if (/каждый день|ежедневн|каждый вечер|по вечерам/i.test(text)) problems.push("обещание частоты или времени выпусков");
+    if (!problems.length) {
+      const channel = cfg.PUBLIC_DRY_RUN ? "dry-run" : cfg.PUBLIC_CHANNEL_ID;
+      db.run(
+        `INSERT INTO publications(key, channel, kind, text, extra, status, priority, created_at) VALUES(?,?,?,?,?,?,?,?)
+         ON CONFLICT(key, channel) DO NOTHING`,
+        `public:${day}`, channel, "public", text, JSON.stringify({ link_preview_options: { is_disabled: true } }), "pending", 98, nowIso(),
+      );
+      if (!cfg.PUBLIC_DRY_RUN) rememberUsed(db, cfg, used);
+      db.kvSet(doneKey, day);
+      return { queued: true, dry_run: cfg.PUBLIC_DRY_RUN, used, github: github.length, skills: skills.length, news: news.length, ...("skipped" in sk ? { skill_note: sk.skipped } : {}) };
+    }
+    log.warn("public draft failed checks", { problems, attempt });
+    note = `\n\nПрошлый вариант не прошёл проверку: ${problems.join("; ")}. Исправь и верни JSON заново.` +
+      (problems.some((p) => p.startsWith("цифры")) ? " Неподтверждённые числа удали или замени измеренными из items[].metrics." : "");
+  }
+  return { error: "draft failed checks 3 times" };
+}

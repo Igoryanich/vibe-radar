@@ -1,0 +1,34 @@
+name: public-test
+
+# Manual: write one public «Ai Weekly» issue from the current state and print it. Never sends, never saves state.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
+      PUBLIC_DRY_RUN: "true"
+      DATABASE_PATH: data/radar.db
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Restore state
+        run: |
+          mkdir -p data
+          git fetch --depth=1 origin state
+          git show origin/state:radar.db > data/radar.db
+      - name: Draft
+        run: node src/cli.ts public
+      - name: Show draft
+        run: node src/cli.ts posts 1
