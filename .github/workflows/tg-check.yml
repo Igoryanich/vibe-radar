@@ -1,0 +1,22 @@
+name: tg-check
+
+# Manual, read-only: shows which chats the bot was recently added to (id, title, its status there).
+# Used to find the id of the public Ai Weekly channel. Never prints the token.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bot and recent chat memberships
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          curl -s "https://api.telegram.org/bot${TOKEN}/getMe" | jq -c '.result | {username, id}'
+          curl -s "https://api.telegram.org/bot${TOKEN}/getUpdates" \
+            | jq -c '.result[] | (.my_chat_member // .channel_post // .message) | select(. != null) | {chat_id: .chat.id, title: .chat.title, type: .chat.type, status: (.new_chat_member.status // null), can_post: (.new_chat_member.can_post_messages // null)}' \
+            | sort -u
