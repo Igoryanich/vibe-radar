@@ -96,12 +96,14 @@ export class Llm {
     user: string;
     schema: T;
     tier: "cheap" | "editor";
+    /** Allow the paid key (editor tier only). Owner, 2026-12-12: paid money is for the public «Ai Weekly» issue only. */
+    paid?: boolean;
     maxTokens?: number;
     temperature?: number;
   }): Promise<z.infer<T>> {
     const free = (opts.tier === "editor" ? this.cfg.LLM_EDITOR_MODELS : this.cfg.LLM_MODELS).split(",").map((m) => m.trim());
-    // The paid key only ever serves the editor tier, first in its chain.
-    const paid = opts.tier === "editor" && this.cfg.GEMINI_PAID_API_KEY ? [`paid:${this.cfg.PAID_EDITOR_MODEL}`] : [];
+    // The paid key only serves editor calls that ask for it (the public issue), first in its chain.
+    const paid = opts.tier === "editor" && opts.paid && this.cfg.GEMINI_PAID_API_KEY ? [`paid:${this.cfg.PAID_EDITOR_MODEL}`] : [];
     const chain = [...paid, ...free].filter((m) => m && !this.dead.has(m));
     if (!chain.length) throw new BudgetExhausted("all models exhausted for this run");
     let lastErr: unknown;

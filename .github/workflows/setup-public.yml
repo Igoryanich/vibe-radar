@@ -1,0 +1,29 @@
+name: setup-public
+
+# Manual, one-off: set up the public «Ai Weekly» channel (see scripts/setup-public.ts).
+# mode=check reports the bot's rights; mode=post publishes the welcome + first post and creates chat topics (run once).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check or post"
+        default: check
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: node scripts/setup-public.ts

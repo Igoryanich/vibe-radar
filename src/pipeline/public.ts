@@ -127,7 +127,7 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
 
   let note = "";
   for (let attempt = 0; attempt < 3; attempt++) {
-    const r = await llm.json({ system: systemPrompt(cfg, day), user: user + note, schema: answerSchema, tier: "editor", maxTokens: 4096, temperature: 0.5 });
+    const r = await llm.json({ system: systemPrompt(cfg, day), user: user + note, schema: answerSchema, tier: "editor", paid: true, maxTokens: 4096, temperature: 0.5 });
     const text = r.text.trim();
     const problems = checkPost(text, { maxChars: cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
     const used = r.used_keys.filter((k) => keys.has(k));
