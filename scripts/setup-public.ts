@@ -21,7 +21,10 @@ console.log("channel:", ch.title, ch.username ? `@${ch.username}` : "(private)",
 let chat: { id: number; title?: string; username?: string; is_forum?: boolean; invite_link?: string } | null = null;
 let chatMember: Record<string, unknown> | null = null;
 if (ch.linked_chat_id) {
-  chat = await tg.call("getChat", { chat_id: ch.linked_chat_id });
+  chat = await tg.call<NonNullable<typeof chat>>("getChat", { chat_id: ch.linked_chat_id }).catch((e) => {
+    console.log("chat: bot cannot see the linked chat —", String(e));
+    return { id: ch.linked_chat_id as number };
+  });
   chatMember = await tg.call("getChatMember", { chat_id: ch.linked_chat_id, user_id: me.id }).catch(() => null);
   console.log("chat:", chat?.title, chat?.username ? `@${chat.username}` : "(no @)", "| forum:", chat?.is_forum,
     "| bot:", chatMember?.status, "can_manage_topics:", chatMember?.can_manage_topics, "can_pin:", chatMember?.can_pin_messages);
