@@ -119,7 +119,7 @@ export function issueProblems(text: string, opts: { used: string[]; urls: Map<st
   // news = links before the projects part (each news item ends with its own link)
   const head = text.split(/🎁|🛠|⚡️|🧩|👉/)[0];
   const bullets = (head.match(/<a\s+href=/g) ?? []).length;
-  const need = Math.min(opts.weekly ? 6 : 2, opts.news);
+  const need = Math.min(opts.weekly ? 6 : 4, opts.news);
   if (bullets < need) out.push(`новостей ${bullets}, нужно не меньше ${need} — добавь из NEWS_CANDIDATES`);
   // project names (bold) and code are not prose: «rust-blender-mcp» is a name, not jargon
   const j = text.replace(/<b>[^<]*<\/b>|<code>[^<]*<\/code>|<a [^>]*>|<\/a>/g, "").match(JARGON);
@@ -182,6 +182,10 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
     const problems = checkPost(text, { maxChars: weekly ? cfg.PUBLIC_WEEKLY_MAX_CHARS : cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
     const used = r.used_keys.filter((k) => keys.has(k));
     if (!used.length) problems.push("used_keys пуст или не из входа");
+    // A first-time reader must see at once that the issue has the free fun finds, not only news.
+    if (!/В выпуске:[^\n]*🎁/.test(text.slice(0, 400))) problems.push("вторая строка должна быть «В выпуске: … 🎁 бесплатно и интересно …» — ровно как в формате");
+    if (!text.includes("🎁 <b>БЕСПЛАТНО И ИНТЕРЕСНО</b>")) problems.push("нет раздела «🎁 БЕСПЛАТНО И ИНТЕРЕСНО»");
+
     // Style problems are retried, but on the last attempt they do not block the issue; checkPost problems always do.
     const soft = issueProblems(text, { used, urls, news: news.length, weekly, input: JSON.stringify([...github, ...skills]) });
     if (soft.length && (problems.length || attempt < 3)) problems.push(...soft);
