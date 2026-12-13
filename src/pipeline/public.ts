@@ -108,19 +108,20 @@ async function newsItems(db: Db, cfg: Config, skip: Set<string>, weekly: boolean
 const JARGON = /скилл|опенсорс|\bMCP\b|репозитори|плагин|\bCLI\b|\bAPI\b|фреймворк|деплой|инференс/i;
 
 /** Issue-level checks the generic post check does not cover: enough news, a link for every item, no jargon. */
-export function issueProblems(text: string, opts: { used: string[]; urls: Map<string, string>; news: number; weekly: boolean; input?: string }): string[] {
+export function issueProblems(text: string, opts: { used: string[]; urls: Map<string, string[]>; news: number; weekly: boolean; input?: string }): string[] {
   const out: string[] = [];
   const alt = text.match(/(бесплатн\S* )?(альтернатив|замен)\S*/i);
   if (alt && opts.input !== undefined && !/alternative|replacement|replace|альтернатив|замен/i.test(opts.input))
     out.push(`«${alt[0]}» — во входе нет платного аналога, который проект заменяет; убери это сравнение`);
   const hrefs = new Set([...text.matchAll(/href="([^"]+)"/g)].map((m) => normalizeLink(m[1])));
-  const noLink = opts.used.filter((k) => opts.urls.has(k) && !hrefs.has(normalizeLink(opts.urls.get(k) as string)));
+  const noLink = opts.used.filter((k) => opts.urls.has(k) && !(opts.urls.get(k) as string[]).some((u) => hrefs.has(normalizeLink(u))));
   if (noLink.length) out.push(`нет ссылки у пунктов: ${noLink.join(", ")} — у каждого пункта ссылка на его страницу`);
   const head = text.split(/🛠|⚡️|🧩/)[0];
   const bullets = (head.match(/^\s*•/gm) ?? []).length;
   const need = Math.min(opts.weekly ? 6 : 2, opts.news);
   if (bullets < need) out.push(`новостей ${bullets}, нужно не меньше ${need} — добавь из NEWS_CANDIDATES`);
-  const j = text.replace(/<a [^>]*>|<\/a>/g, "").match(JARGON);
+  // project names (bold) and code are not prose: «rust-blender-mcp» is a name, not jargon
+  const j = text.replace(/<b>[^<]*<\/b>|<code>[^<]*<\/code>|<a [^>]*>|<\/a>/g, "").match(JARGON);
   if (j) out.push(`жаргон «${j[0]}» — замени простыми словами (навык, бесплатный код, программа…)`);
   return out;
 }
@@ -168,7 +169,8 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
   for (const n of news) links.add(normalizeLink(n.url));
   const facts = { radar: trustedFacts(all), news };
   const keys = new Set([...all.map((x) => x.project_key), ...news.map((n) => n.key)]);
-  const urls = new Map(all.map((x) => [x.project_key, String((x as { project_url?: string }).project_url ?? "")] as [string, string]).filter(([, u]) => u));
+  // every URL of an item (its page, the posts about it, their outbound links) counts as that item's link
+  const urls = new Map(all.map((x) => [x.project_key, JSON.stringify(x).match(/https?:\/\/[^"\s\\]+/g) ?? []] as [string, string[]]));
   const user =
     `GITHUB_CANDIDATES:\n${JSON.stringify(github)}\n\nSKILL_CANDIDATES:\n${JSON.stringify(skills)}\n\nNEWS_CANDIDATES:\n${JSON.stringify(news)}`;
 

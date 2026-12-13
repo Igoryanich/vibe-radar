@@ -8,10 +8,16 @@ test("weekday: 2026-12-13 is Sunday", () => {
 });
 
 test("issueProblems: missing link, too few weekly news, jargon", () => {
-  const urls = new Map([["gh:a/b", "https://github.com/a/b"]]);
+  const urls = new Map([["gh:a/b", ["https://github.com/a/b", "https://a.dev"]]]);
   const text = "🗓 <b>Главное</b>\n• one <a href=\"https://x.com/1\">s</a>\n🛠 <b>P</b>\n<b>B</b> — скилл для всех";
   const p = issueProblems(text, { used: ["gh:a/b"], urls, news: 10, weekly: true });
   assert.equal(p.length, 3);
   const ok = "• 1\n• 2\n🛠 <b>B</b> — навык <a href=\"https://github.com/a/b\">проект</a>";
   assert.deepEqual(issueProblems(ok, { used: ["gh:a/b"], urls, news: 2, weekly: false }), []);
+});
+
+test("issueProblems: project name with mcp is not jargon; any own link counts", () => {
+  const urls = new Map([["gh:a/b-mcp", ["https://github.com/a/b-mcp", "https://b.dev"]]]);
+  const text = "• 1\n• 2\n🛠 <b>b-mcp</b> — навык <a href=\"https://b.dev\">сайт</a>";
+  assert.deepEqual(issueProblems(text, { used: ["gh:a/b-mcp"], urls, news: 2, weekly: false }), []);
 });
