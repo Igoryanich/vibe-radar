@@ -1,0 +1,28 @@
+name: send-public
+
+# Manual: send one owner-approved issue (approved/public-YYYY-MM-DD.html) to the public channel, word for word.
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "approved/public-YYYY-MM-DD.html"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      FILE: ${{ inputs.file }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: node scripts/send-public.ts
