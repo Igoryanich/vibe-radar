@@ -110,7 +110,7 @@ const JARGON = /скилл|опенсорс|транскрибац|\bMCP\b|ре�
 /** Fixed ending (owner, 2026-12-13): instead of a question to readers — ask them for finds to cover. */
 export function publicFooter(chatUrl: string): string {
   const chat = chatUrl ? `<a href="${chatUrl}">в чат</a>` : "в чат";
-  return `📬 <b>Подкиньте нам находку</b>\nЗнаете классный бесплатный инструмент, навык для ИИ-помощника или проект, про который мало кто слышал? Киньте ссылку ${chat} с хештегом #находка — о лучших расскажем в канале и в видео.`;
+  return `📬 <b>Подкиньте нам находку</b>\nЗнаете классный инструмент, навык для ИИ-помощника или проект, про который мало кто слышал? Киньте ссылку ${chat} с хештегом #находка — о лучших расскажем в канале и в видео.`;
 }
 
 /** Issue-level checks the generic post check does not cover: enough news, a link for every item, no jargon. */
@@ -190,8 +190,8 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
     const used = r.used_keys.filter((k) => keys.has(k));
     if (!used.length) problems.push("used_keys пуст или не из входа");
     // A first-time reader must see at once that the issue has the free fun finds, not only news.
-    if (!/В выпуске:[^\n]*🎁/.test(text.slice(0, 400))) problems.push("вторая строка должна быть «В выпуске: … 🎁 бесплатно и интересно …» — ровно как в формате");
-    if (!text.includes("🎁 <b>БЕСПЛАТНО И ИНТЕРЕСНО</b>")) problems.push("нет раздела «🎁 БЕСПЛАТНО И ИНТЕРЕСНО»");
+    if (!/В выпуске:[^\n]*🎁/.test(text.slice(0, 400))) problems.push("вторая строка должна быть «В выпуске: … 🎁 доступно и интересно …» — ровно как в формате");
+    if (!text.includes("🎁 <b>ДОСТУПНО И ИНТЕРЕСНО</b>")) problems.push("нет раздела «🎁 ДОСТУПНО И ИНТЕРЕСНО»");
 
     // Style problems are retried, but on the last attempt they do not block the issue; checkPost problems always do.
     const soft = issueProblems(text, { used, urls, news: news.length, weekly, input: JSON.stringify([...github, ...skills]) });
