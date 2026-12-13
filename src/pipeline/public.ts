@@ -107,6 +107,12 @@ async function newsItems(db: Db, cfg: Config, skip: Set<string>, weekly: boolean
 
 const JARGON = /скилл|опенсорс|транскрибац|\bMCP\b|репозитори|плагин|\bCLI\b|\bAPI\b|фреймворк|деплой|инференс/i;
 
+/** Fixed ending (owner, 2026-12-13): instead of a question to readers — ask them for finds to cover. */
+export function publicFooter(chatUrl: string): string {
+  const chat = chatUrl ? `<a href="${chatUrl}">в чат</a>` : "в чат";
+  return `📬 <b>Подкиньте нам находку</b>\nЗнаете классный бесплатный инструмент, навык для ИИ-помощника или проект, про который мало кто слышал? Киньте ссылку ${chat} с хештегом #находка — о лучших расскажем в канале и в видео.`;
+}
+
 /** Issue-level checks the generic post check does not cover: enough news, a link for every item, no jargon. */
 export function issueProblems(text: string, opts: { used: string[]; urls: Map<string, string[]>; news: number; weekly: boolean; input?: string }): string[] {
   const out: string[] = [];
@@ -178,7 +184,7 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
   let note = "";
   for (let attempt = 0; attempt < 4; attempt++) {
     const r = await llm.json({ system: systemPrompt(cfg, day, weekly), user: user + note, schema: answerSchema, tier: "editor", paid: true, maxTokens: 16384, temperature: 0.5 });
-    const text = r.text.trim();
+    let text = r.text.trim();
     const problems = checkPost(text, { maxChars: weekly ? cfg.PUBLIC_WEEKLY_MAX_CHARS : cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
     const used = r.used_keys.filter((k) => keys.has(k));
     if (!used.length) problems.push("used_keys пуст или не из входа");
@@ -192,6 +198,7 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
     else if (soft.length) log.warn("public issue accepted with style notes", { soft });
     if (/каждый день|ежедневн|каждый вечер|по вечерам/i.test(text)) problems.push("обещание частоты или времени выпусков");
     if (!problems.length) {
+      text = `${text.trim()}\n\n${publicFooter(cfg.PUBLIC_CHAT_URL)}`;
       const channel = cfg.PUBLIC_DRY_RUN ? "dry-run" : cfg.PUBLIC_CHANNEL_ID;
       db.run(
         `INSERT INTO publications(key, channel, kind, text, extra, status, priority, created_at) VALUES(?,?,?,?,?,?,?,?)

@@ -107,6 +107,8 @@ const schema = z.object({
   // State of the sister radars (public `state` branches); a source older than PUBLIC_STALE_HOURS is left out.
   PUBLIC_SKILL_DB_URL: str("https://raw.githubusercontent.com/Igoryanich/skill-radar/state/radar.db"),
   PUBLIC_NEWS_URL: str(""),
+  // Discussion chat of the public channel: the fixed «подкиньте находку» ending links to it.
+  PUBLIC_CHAT_URL: str("https://t.me/+DxuIn0e_FbA1ZmNk"),
   // Without PUBLIC_NEWS_URL the news come from this radar's own press feeds; at most this many go to the writer.
   PUBLIC_NEWS_MAX: int(8),
   // One weekday (0 = Sunday) the issue is a weekly roundup: news of the past 7 days, longer text.
