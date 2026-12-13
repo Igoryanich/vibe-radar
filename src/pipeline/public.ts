@@ -105,7 +105,7 @@ async function newsItems(db: Db, cfg: Config, skip: Set<string>, weekly: boolean
   }
 }
 
-const JARGON = /скилл|опенсорс|\bMCP\b|репозитори|плагин|\bCLI\b|\bAPI\b|фреймворк|деплой|инференс/i;
+const JARGON = /скилл|опенсорс|транскрибац|\bMCP\b|репозитори|плагин|\bCLI\b|\bAPI\b|фреймворк|деплой|инференс/i;
 
 /** Issue-level checks the generic post check does not cover: enough news, a link for every item, no jargon. */
 export function issueProblems(text: string, opts: { used: string[]; urls: Map<string, string[]>; news: number; weekly: boolean; input?: string }): string[] {
@@ -116,8 +116,9 @@ export function issueProblems(text: string, opts: { used: string[]; urls: Map<st
   const hrefs = new Set([...text.matchAll(/href="([^"]+)"/g)].map((m) => normalizeLink(m[1])));
   const noLink = opts.used.filter((k) => opts.urls.has(k) && !(opts.urls.get(k) as string[]).some((u) => hrefs.has(normalizeLink(u))));
   if (noLink.length) out.push(`нет ссылки у пунктов: ${noLink.join(", ")} — у каждого пункта ссылка на его страницу`);
-  const head = text.split(/🛠|⚡️|🧩/)[0];
-  const bullets = (head.match(/^\s*•/gm) ?? []).length;
+  // news = links before the projects part (each news item ends with its own link)
+  const head = text.split(/🛠|⚡️|🧩|👉/)[0];
+  const bullets = (head.match(/<a\s+href=/g) ?? []).length;
   const need = Math.min(opts.weekly ? 6 : 2, opts.news);
   if (bullets < need) out.push(`новостей ${bullets}, нужно не меньше ${need} — добавь из NEWS_CANDIDATES`);
   // project names (bold) and code are not prose: «rust-blender-mcp» is a name, not jargon
