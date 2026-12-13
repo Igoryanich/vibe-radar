@@ -12,12 +12,12 @@ test("issueProblems: missing link, too few weekly news, jargon", () => {
   const text = "🗓 <b>Главное</b>\n🎬 one <a href=\"https://x.com/1\">s</a>\n🛠 <b>P</b>\n<b>B</b> — скилл для всех";
   const p = issueProblems(text, { used: ["gh:a/b"], urls, news: 10, weekly: true });
   assert.equal(p.length, 3);
-  const ok = "🎬 <a href=\"https://x.com/1\">1</a>\n🎨 <a href=\"https://x.com/2\">2</a>\n🛠 <b>B</b> — навык <a href=\"https://github.com/a/b\">проект</a>";
+  const ok = "x\n🌍 <b>Г</b>\n🎬 <a href=\"https://x.com/1\">1</a>\n🎨 <a href=\"https://x.com/2\">2</a>\n🛠 <b>B</b> — навык <a href=\"https://github.com/a/b\">проект</a>";
   assert.deepEqual(issueProblems(ok, { used: ["gh:a/b"], urls, news: 2, weekly: false }), []);
 });
 
 test("issueProblems: project name with mcp is not jargon; any own link counts", () => {
   const urls = new Map([["gh:a/b-mcp", ["https://github.com/a/b-mcp", "https://b.dev"]]]);
-  const text = "🎬 <a href=\"https://x.com/1\">1</a>\n🎨 <a href=\"https://x.com/2\">2</a>\n🛠 <b>b-mcp</b> — навык <a href=\"https://b.dev\">сайт</a>";
+  const text = "x\n🌍 <b>Г</b>\n🎬 <a href=\"https://x.com/1\">1</a>\n🎨 <a href=\"https://x.com/2\">2</a>\n🛠 <b>b-mcp</b> — навык <a href=\"https://b.dev\">сайт</a>";
   assert.deepEqual(issueProblems(text, { used: ["gh:a/b-mcp"], urls, news: 2, weekly: false }), []);
 });
