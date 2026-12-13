@@ -181,7 +181,10 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
     const problems = checkPost(text, { maxChars: weekly ? cfg.PUBLIC_WEEKLY_MAX_CHARS : cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
     const used = r.used_keys.filter((k) => keys.has(k));
     if (!used.length) problems.push("used_keys пуст или не из входа");
-    problems.push(...issueProblems(text, { used, urls, news: news.length, weekly, input: JSON.stringify([...github, ...skills]) }));
+    // Style problems are retried, but on the last attempt they do not block the issue; checkPost problems always do.
+    const soft = issueProblems(text, { used, urls, news: news.length, weekly, input: JSON.stringify([...github, ...skills]) });
+    if (soft.length && (problems.length || attempt < 3)) problems.push(...soft);
+    else if (soft.length) log.warn("public issue accepted with style notes", { soft });
     if (/каждый день|ежедневн|каждый вечер|по вечерам/i.test(text)) problems.push("обещание частоты или времени выпусков");
     if (!problems.length) {
       const channel = cfg.PUBLIC_DRY_RUN ? "dry-run" : cfg.PUBLIC_CHANNEL_ID;
