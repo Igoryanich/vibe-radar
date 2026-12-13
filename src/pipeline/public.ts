@@ -73,24 +73,24 @@ async function skillDb(cfg: Config): Promise<{ db: Db } | { skipped: string }> {
 type News = { key: string; title: string; summary?: string; url: string; published_at?: string; source?: string };
 
 /** News from this radar's own press feeds (config/sources.yaml, platform `press`): fresh, AI-relevant, not shown yet. */
-function pressNews(db: Db, cfg: Config, skip: Set<string>): News[] {
-  const since = hoursAgo(cfg.PUBLIC_STALE_HOURS);
+function pressNews(db: Db, cfg: Config, skip: Set<string>, weekly: boolean): News[] {
+  const since = hoursAgo(weekly ? 24 * 7 : cfg.PUBLIC_STALE_HOURS);
   return db
     .all<{ url: string; title: string; text: string | null; at: string | null; source: string }>(
       `SELECT i.url, i.title, i.text, COALESCE(i.item_created_at, i.first_seen) AS at, s.name AS source
          FROM items i JOIN sources s ON s.id = i.source_id
         WHERE i.platform = 'press' AND i.relevant = 1 AND i.first_seen >= ? AND COALESCE(i.item_created_at, i.first_seen) >= ?
-        ORDER BY at DESC LIMIT 40`,
+        ORDER BY at DESC LIMIT 200`,
       since, since,
     )
     .filter((n) => n.url && n.title && !skip.has(`news:${n.url}`))
-    .slice(0, cfg.PUBLIC_NEWS_MAX)
-    .map((n) => ({ key: `news:${n.url}`, title: n.title, summary: (n.text ?? "").slice(0, 500), url: n.url, published_at: n.at ?? undefined, source: n.source }));
+    .slice(0, weekly ? cfg.PUBLIC_WEEKLY_NEWS_MAX : cfg.PUBLIC_NEWS_MAX)
+    .map((n) => ({ key: `news:${n.url}`, title: n.title, summary: (n.text ?? "").slice(0, weekly ? 200 : 500), url: n.url, published_at: n.at ?? undefined, source: n.source }));
 }
 
 /** News: an external JSON feed when PUBLIC_NEWS_URL is set, otherwise the radar's own press feeds. */
-async function newsItems(db: Db, cfg: Config, skip: Set<string>): Promise<News[]> {
-  if (!cfg.PUBLIC_NEWS_URL) return pressNews(db, cfg, skip);
+async function newsItems(db: Db, cfg: Config, skip: Set<string>, weekly: boolean): Promise<News[]> {
+  if (!cfg.PUBLIC_NEWS_URL) return pressNews(db, cfg, skip, weekly);
   try {
     const res = await fetch(cfg.PUBLIC_NEWS_URL, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) return [];
@@ -105,10 +105,19 @@ async function newsItems(db: Db, cfg: Config, skip: Set<string>): Promise<News[]
   }
 }
 
-function systemPrompt(cfg: Config, day: string): string {
+/** Weekday (0 = Sunday) of a YYYY-MM-DD local date. */
+export function weekday(day: string): number {
+  return new Date(`${day}T12:00:00Z`).getUTCDay();
+}
+
+function systemPrompt(cfg: Config, day: string, weekly: boolean): string {
   const file = existsSync(cfg.PUBLIC_PROMPT_FILE) ? readFileSync(cfg.PUBLIC_PROMPT_FILE, "utf8") : "";
   if (!file) throw new Error(`no prompt at ${cfg.PUBLIC_PROMPT_FILE}`);
-  const vars: Record<string, string> = { DATE: ruDate(day), MAX_CHARS: String(cfg.PUBLIC_MAX_CHARS) };
+  const vars: Record<string, string> = {
+    DATE: ruDate(day),
+    MAX_CHARS: String(weekly ? cfg.PUBLIC_WEEKLY_MAX_CHARS : cfg.PUBLIC_MAX_CHARS),
+    MODE: weekly ? "НЕДЕЛЯ" : "ДЕНЬ",
+  };
   return file.replace(/\{\{([A-Z_]+)\}\}/g, (m, name: string) => {
     if (!(name in vars)) throw new Error(`prompt variable ${m} has no value`);
     return vars[name];
@@ -124,6 +133,7 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
   if (!force && db.kvGet(doneKey) === day) return { skipped: "already done today" };
 
   const skip = usedRecently(db, cfg);
+  const weekly = weekday(day) === cfg.PUBLIC_WEEKLY_DAY;
   const github = candidates(db, cfg, { limit: 8, checkVersion: true, skip }).map((p) => toItem(db, p, cfg));
   if (github.length < 2) {
     db.kvSet(doneKey, day);
@@ -131,7 +141,7 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
   }
   const sk = await skillDb(cfg);
   const skills = "db" in sk ? candidates(sk.db, cfg, { limit: 4, checkVersion: false, skip }).map((p) => toItem(sk.db, p, cfg)) : [];
-  const news = await newsItems(db, cfg, skip);
+  const news = await newsItems(db, cfg, skip, weekly);
 
   const all = [...github, ...skills];
   const links = allowedLinks(all);
@@ -143,9 +153,9 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
 
   let note = "";
   for (let attempt = 0; attempt < 3; attempt++) {
-    const r = await llm.json({ system: systemPrompt(cfg, day), user: user + note, schema: answerSchema, tier: "editor", paid: true, maxTokens: 4096, temperature: 0.5 });
+    const r = await llm.json({ system: systemPrompt(cfg, day, weekly), user: user + note, schema: answerSchema, tier: "editor", paid: true, maxTokens: 4096, temperature: 0.5 });
     const text = r.text.trim();
-    const problems = checkPost(text, { maxChars: cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
+    const problems = checkPost(text, { maxChars: weekly ? cfg.PUBLIC_WEEKLY_MAX_CHARS : cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
     const used = r.used_keys.filter((k) => keys.has(k));
     if (!used.length) problems.push("used_keys пуст или не из входа");
     if (/каждый день|ежедневн|каждый вечер|по вечерам/i.test(text)) problems.push("обещание частоты или времени выпусков");
@@ -158,7 +168,7 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
       );
       if (!cfg.PUBLIC_DRY_RUN) rememberUsed(db, cfg, used);
       db.kvSet(doneKey, day);
-      return { queued: true, dry_run: cfg.PUBLIC_DRY_RUN, used, github: github.length, skills: skills.length, news: news.length, ...("skipped" in sk ? { skill_note: sk.skipped } : {}) };
+      return { queued: true, weekly, dry_run: cfg.PUBLIC_DRY_RUN, used, github: github.length, skills: skills.length, news: news.length, ...("skipped" in sk ? { skill_note: sk.skipped } : {}) };
     }
     log.warn("public draft failed checks", { problems, attempt });
     note = `\n\nПрошлый вариант не прошёл проверку: ${problems.join("; ")}. Исправь и верни JSON заново.` +

@@ -108,7 +108,11 @@ const schema = z.object({
   PUBLIC_SKILL_DB_URL: str("https://raw.githubusercontent.com/Igoryanich/skill-radar/state/radar.db"),
   PUBLIC_NEWS_URL: str(""),
   // Without PUBLIC_NEWS_URL the news come from this radar's own press feeds; at most this many go to the writer.
-  PUBLIC_NEWS_MAX: int(6),
+  PUBLIC_NEWS_MAX: int(8),
+  // One weekday (0 = Sunday) the issue is a weekly roundup: news of the past 7 days, longer text.
+  PUBLIC_WEEKLY_DAY: int(0),
+  PUBLIC_WEEKLY_NEWS_MAX: int(120),
+  PUBLIC_WEEKLY_MAX_CHARS: int(3800),
   PUBLIC_STALE_HOURS: int(30),
   // A project shown in the public channel is not shown again for this many days.
   PUBLIC_REPEAT_DAYS: int(14),
