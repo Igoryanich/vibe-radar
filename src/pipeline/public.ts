@@ -70,11 +70,27 @@ async function skillDb(cfg: Config): Promise<{ db: Db } | { skipped: string }> {
   }
 }
 
-type News = { key: string; title: string; summary?: string; url: string; published_at?: string };
+type News = { key: string; title: string; summary?: string; url: string; published_at?: string; source?: string };
 
-/** Optional news feed (JSON array). Missing or stale → no news section. */
-async function newsItems(cfg: Config, skip: Set<string>): Promise<News[]> {
-  if (!cfg.PUBLIC_NEWS_URL) return [];
+/** News from this radar's own press feeds (config/sources.yaml, platform `press`): fresh, AI-relevant, not shown yet. */
+function pressNews(db: Db, cfg: Config, skip: Set<string>): News[] {
+  const since = hoursAgo(cfg.PUBLIC_STALE_HOURS);
+  return db
+    .all<{ url: string; title: string; text: string | null; at: string | null; source: string }>(
+      `SELECT i.url, i.title, i.text, COALESCE(i.item_created_at, i.first_seen) AS at, s.name AS source
+         FROM items i JOIN sources s ON s.id = i.source_id
+        WHERE i.platform = 'press' AND i.relevant = 1 AND i.first_seen >= ? AND COALESCE(i.item_created_at, i.first_seen) >= ?
+        ORDER BY at DESC LIMIT 40`,
+      since, since,
+    )
+    .filter((n) => n.url && n.title && !skip.has(`news:${n.url}`))
+    .slice(0, cfg.PUBLIC_NEWS_MAX)
+    .map((n) => ({ key: `news:${n.url}`, title: n.title, summary: (n.text ?? "").slice(0, 500), url: n.url, published_at: n.at ?? undefined, source: n.source }));
+}
+
+/** News: an external JSON feed when PUBLIC_NEWS_URL is set, otherwise the radar's own press feeds. */
+async function newsItems(db: Db, cfg: Config, skip: Set<string>): Promise<News[]> {
+  if (!cfg.PUBLIC_NEWS_URL) return pressNews(db, cfg, skip);
   try {
     const res = await fetch(cfg.PUBLIC_NEWS_URL, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) return [];
@@ -108,14 +124,14 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
   if (!force && db.kvGet(doneKey) === day) return { skipped: "already done today" };
 
   const skip = usedRecently(db, cfg);
-  const github = candidates(db, cfg, { limit: 6, checkVersion: true, skip }).map((p) => toItem(db, p, cfg));
+  const github = candidates(db, cfg, { limit: 8, checkVersion: true, skip }).map((p) => toItem(db, p, cfg));
   if (github.length < 2) {
     db.kvSet(doneKey, day);
     return { skipped: `only ${github.length} fresh projects` };
   }
   const sk = await skillDb(cfg);
   const skills = "db" in sk ? candidates(sk.db, cfg, { limit: 4, checkVersion: false, skip }).map((p) => toItem(sk.db, p, cfg)) : [];
-  const news = await newsItems(cfg, skip);
+  const news = await newsItems(db, cfg, skip);
 
   const all = [...github, ...skills];
   const links = allowedLinks(all);

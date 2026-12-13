@@ -100,6 +100,9 @@ sources:
   - { key: verge-ai, name: The Verge AI, kind: rss, platform: press, url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", focused: true }
   - { key: techcrunch-ai, name: TechCrunch AI, kind: rss, platform: press, url: "https://techcrunch.com/category/artificial-intelligence/feed/", focused: true }
   - { key: ars-ai, name: Ars Technica AI, kind: rss, platform: press, url: "https://arstechnica.com/ai/feed/", focused: true }
+  - { key: openai-news, name: OpenAI News, kind: rss, platform: press, url: "https://openai.com/news/rss.xml", focused: true }
+  - { key: google-ai, name: Google AI Blog, kind: rss, platform: press, url: "https://blog.google/technology/ai/rss/", focused: true }
+  - { key: the-decoder, name: The Decoder, kind: rss, platform: press, url: "https://the-decoder.com/feed/", focused: true }
   - { key: 404media, name: 404 Media, kind: rss, platform: press, url: "https://www.404media.co/rss/" }
   - { key: simonw, name: Simon Willison, kind: rss, platform: blog, url: "https://simonwillison.net/atom/everything/", focused: true }
 
