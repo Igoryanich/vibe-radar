@@ -105,6 +105,23 @@ async function newsItems(db: Db, cfg: Config, skip: Set<string>, weekly: boolean
   }
 }
 
+const JARGON = /скилл|опенсорс|\bMCP\b|репозитори|плагин|\bCLI\b|\bAPI\b|фреймворк|деплой|инференс/i;
+
+/** Issue-level checks the generic post check does not cover: enough news, a link for every item, no jargon. */
+export function issueProblems(text: string, opts: { used: string[]; urls: Map<string, string>; news: number; weekly: boolean }): string[] {
+  const out: string[] = [];
+  const hrefs = new Set([...text.matchAll(/href="([^"]+)"/g)].map((m) => normalizeLink(m[1])));
+  const noLink = opts.used.filter((k) => opts.urls.has(k) && !hrefs.has(normalizeLink(opts.urls.get(k) as string)));
+  if (noLink.length) out.push(`нет ссылки у пунктов: ${noLink.join(", ")} — у каждого пункта ссылка на его страницу`);
+  const head = text.split(/🛠|⚡️|🧩/)[0];
+  const bullets = (head.match(/^\s*•/gm) ?? []).length;
+  const need = Math.min(opts.weekly ? 6 : 2, opts.news);
+  if (bullets < need) out.push(`новостей ${bullets}, нужно не меньше ${need} — добавь из NEWS_CANDIDATES`);
+  const j = text.replace(/<a [^>]*>|<\/a>/g, "").match(JARGON);
+  if (j) out.push(`жаргон «${j[0]}» — замени простыми словами (навык, бесплатный код, программа…)`);
+  return out;
+}
+
 /** Weekday (0 = Sunday) of a YYYY-MM-DD local date. */
 export function weekday(day: string): number {
   return new Date(`${day}T12:00:00Z`).getUTCDay();
@@ -148,16 +165,18 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
   for (const n of news) links.add(normalizeLink(n.url));
   const facts = { radar: trustedFacts(all), news };
   const keys = new Set([...all.map((x) => x.project_key), ...news.map((n) => n.key)]);
+  const urls = new Map(all.map((x) => [x.project_key, String((x as { project_url?: string }).project_url ?? "")] as [string, string]).filter(([, u]) => u));
   const user =
     `GITHUB_CANDIDATES:\n${JSON.stringify(github)}\n\nSKILL_CANDIDATES:\n${JSON.stringify(skills)}\n\nNEWS_CANDIDATES:\n${JSON.stringify(news)}`;
 
   let note = "";
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     const r = await llm.json({ system: systemPrompt(cfg, day, weekly), user: user + note, schema: answerSchema, tier: "editor", paid: true, maxTokens: 4096, temperature: 0.5 });
     const text = r.text.trim();
     const problems = checkPost(text, { maxChars: weekly ? cfg.PUBLIC_WEEKLY_MAX_CHARS : cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
     const used = r.used_keys.filter((k) => keys.has(k));
     if (!used.length) problems.push("used_keys пуст или не из входа");
+    problems.push(...issueProblems(text, { used, urls, news: news.length, weekly }));
     if (/каждый день|ежедневн|каждый вечер|по вечерам/i.test(text)) problems.push("обещание частоты или времени выпусков");
     if (!problems.length) {
       const channel = cfg.PUBLIC_DRY_RUN ? "dry-run" : cfg.PUBLIC_CHANNEL_ID;
@@ -174,5 +193,5 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
     note = `\n\nПрошлый вариант не прошёл проверку: ${problems.join("; ")}. Исправь и верни JSON заново.` +
       (problems.some((p) => p.startsWith("цифры")) ? " Неподтверждённые числа удали или замени измеренными из items[].metrics." : "");
   }
-  return { error: "draft failed checks 3 times" };
+  return { error: "draft failed checks 4 times" };
 }
