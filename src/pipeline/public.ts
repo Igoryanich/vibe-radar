@@ -108,8 +108,11 @@ async function newsItems(db: Db, cfg: Config, skip: Set<string>, weekly: boolean
 const JARGON = /скилл|опенсорс|\bMCP\b|репозитори|плагин|\bCLI\b|\bAPI\b|фреймворк|деплой|инференс/i;
 
 /** Issue-level checks the generic post check does not cover: enough news, a link for every item, no jargon. */
-export function issueProblems(text: string, opts: { used: string[]; urls: Map<string, string>; news: number; weekly: boolean }): string[] {
+export function issueProblems(text: string, opts: { used: string[]; urls: Map<string, string>; news: number; weekly: boolean; input?: string }): string[] {
   const out: string[] = [];
+  const alt = text.match(/(бесплатн\S* )?(альтернатив|замен)\S*/i);
+  if (alt && opts.input !== undefined && !/alternative|replacement|replace|альтернатив|замен/i.test(opts.input))
+    out.push(`«${alt[0]}» — во входе нет платного аналога, который проект заменяет; убери это сравнение`);
   const hrefs = new Set([...text.matchAll(/href="([^"]+)"/g)].map((m) => normalizeLink(m[1])));
   const noLink = opts.used.filter((k) => opts.urls.has(k) && !hrefs.has(normalizeLink(opts.urls.get(k) as string)));
   if (noLink.length) out.push(`нет ссылки у пунктов: ${noLink.join(", ")} — у каждого пункта ссылка на его страницу`);
@@ -176,7 +179,7 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
     const problems = checkPost(text, { maxChars: weekly ? cfg.PUBLIC_WEEKLY_MAX_CHARS : cfg.PUBLIC_MAX_CHARS, allowedLinks: links, data: facts });
     const used = r.used_keys.filter((k) => keys.has(k));
     if (!used.length) problems.push("used_keys пуст или не из входа");
-    problems.push(...issueProblems(text, { used, urls, news: news.length, weekly }));
+    problems.push(...issueProblems(text, { used, urls, news: news.length, weekly, input: JSON.stringify([...github, ...skills]) }));
     if (/каждый день|ежедневн|каждый вечер|по вечерам/i.test(text)) problems.push("обещание частоты или времени выпусков");
     if (!problems.length) {
       const channel = cfg.PUBLIC_DRY_RUN ? "dry-run" : cfg.PUBLIC_CHANNEL_ID;
