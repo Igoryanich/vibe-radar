@@ -28,6 +28,8 @@ jobs:
           mkdir -p data
           git fetch --depth=1 origin state
           git show origin/state:radar.db > data/radar.db
+          # the hourly cycle may already hold today's dry-run issue; drop it so this run's draft is the one shown
+          node -e "new (require('node:sqlite').DatabaseSync)('data/radar.db').exec(\"DELETE FROM publications WHERE kind='public' AND channel='dry-run'\")"
       - name: Draft
         run: node src/cli.ts public
       - name: Show draft
