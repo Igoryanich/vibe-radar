@@ -42,12 +42,12 @@ function rememberUsed(db: Db, cfg: Config, keys: string[]) {
 }
 
 /** Top fresh projects of one radar database that the public channel has not shown yet. */
-function candidates(db: Db, cfg: Config, opts: { limit: number; checkVersion: boolean; skip: Set<string> }): ProjectRow[] {
+function candidates(db: Db, cfg: Config, opts: { limit: number; checkVersion: boolean; skip: Set<string>; weekly?: boolean }): ProjectRow[] {
   return db
     .all<ProjectRow>(
       `SELECT ${COLS} FROM projects WHERE merged_into IS NULL AND last_scan_at >= ? AND status IN ('publish_post','digest_only')
-         AND hype_score >= ? ORDER BY hype_score DESC, last_scan_at DESC LIMIT 40`,
-      hoursAgo(cfg.PUBLIC_STALE_HOURS + 12), cfg.DIGEST_THRESHOLD,
+         AND hype_score >= ? ORDER BY hype_score DESC, last_scan_at DESC LIMIT 80`,
+      hoursAgo(opts.weekly ? 24 * 7 : cfg.PUBLIC_STALE_HOURS + 12), cfg.DIGEST_THRESHOLD,
     )
     .filter((p) => !opts.skip.has(p.key) && (!opts.checkVersion || currentScan(p)))
     .slice(0, opts.limit);
@@ -154,13 +154,13 @@ export async function maybePublic(db: Db, llm: Llm, cfg: Config, force = false, 
 
   const skip = usedRecently(db, cfg);
   const weekly = weekday(day) === cfg.PUBLIC_WEEKLY_DAY;
-  const github = candidates(db, cfg, { limit: 8, checkVersion: true, skip }).map((p) => toItem(db, p, cfg));
+  const github = candidates(db, cfg, { limit: weekly ? 12 : 8, checkVersion: true, skip, weekly }).map((p) => toItem(db, p, cfg));
   if (github.length < 2) {
     db.kvSet(doneKey, day);
     return { skipped: `only ${github.length} fresh projects` };
   }
   const sk = await skillDb(cfg);
-  const skills = "db" in sk ? candidates(sk.db, cfg, { limit: 4, checkVersion: false, skip }).map((p) => toItem(sk.db, p, cfg)) : [];
+  const skills = "db" in sk ? candidates(sk.db, cfg, { limit: weekly ? 6 : 4, checkVersion: false, skip, weekly }).map((p) => toItem(sk.db, p, cfg)) : [];
   const news = await newsItems(db, cfg, skip, weekly);
 
   const all = [...github, ...skills];
