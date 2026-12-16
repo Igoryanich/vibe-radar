@@ -27,5 +27,6 @@ test("issues sent by hand count as used: GitHub repos, sites and news", () => {
   assert.ok(keysOfLink("https://www.no-slop-ui.dev").includes("web:no-slop-ui.dev"));
   const used = sentByHand(new URL("../approved", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"), "2026-12-16");
   assert.ok(used.has("gh:arjun988/blender-skills"));
+  assert.ok(keysOfLink("https://doorlessai.github.io/explainer-video/").includes("gh:doorlessai/explainer-video"));
   assert.ok(!used.has("gh:maobao-ai/banana3-25d-parallax")); // only in the 13 Dec issue, before sinceDay
 });

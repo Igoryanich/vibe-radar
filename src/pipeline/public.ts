@@ -35,6 +35,7 @@ export function keysOfLink(href: string): string[] {
     const host = u.hostname.toLowerCase().replace(/^www\./, "");
     const [owner, repo] = u.pathname.split("/").filter(Boolean);
     if (host === "github.com" && owner && repo) keys.push(`gh:${owner.toLowerCase()}/${repo.toLowerCase()}`);
+    else if (host.endsWith(".github.io") && owner) keys.push(`gh:${host.slice(0, -".github.io".length)}/${owner.toLowerCase()}`, `web:${host}`);
     else keys.push(`web:${host}`);
   } catch {
     /* not a URL */
