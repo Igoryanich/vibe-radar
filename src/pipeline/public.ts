@@ -1,7 +1,7 @@
 // The public «Ai Weekly» channel: once a day, one issue built from all radars —
 // GitHub projects from this radar, one agent skill from skill-radar, one news item (when a news feed is set).
 // It is separate from this radar's own posts: own schedule, prompt, publication key and repeat list.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -27,10 +27,41 @@ function toItem(db: Db, p: ProjectRow, cfg: Config): Item {
   return { ...rest, project_key: p.key } as Item;
 }
 
+/** Item keys a link points at: news by URL, GitHub repos as gh:owner/repo, other sites as web:host. */
+export function keysOfLink(href: string): string[] {
+  const keys = [`news:${href}`];
+  try {
+    const u = new URL(href);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const [owner, repo] = u.pathname.split("/").filter(Boolean);
+    if (host === "github.com" && owner && repo) keys.push(`gh:${owner.toLowerCase()}/${repo.toLowerCase()}`);
+    else keys.push(`web:${host}`);
+  } catch {
+    /* not a URL */
+  }
+  return keys;
+}
+
+/** Items in issues the owner sent by hand (approved/public-YYYY-MM-DD.html, see scripts/send-public.ts). */
+export function sentByHand(dir: string, sinceDay: string): Set<string> {
+  const out = new Set<string>();
+  if (!existsSync(dir)) return out;
+  for (const f of readdirSync(dir)) {
+    const day = f.match(/^public-(\d{4}-\d{2}-\d{2})\.html$/)?.[1];
+    if (!day || day < sinceDay) continue;
+    for (const m of readFileSync(join(dir, f), "utf8").matchAll(/href="([^"]+)"/g)) for (const k of keysOfLink(m[1])) out.add(k);
+  }
+  return out;
+}
+
+const APPROVED_DIR = new URL("../../approved", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+
 function usedRecently(db: Db, cfg: Config): Set<string> {
   const used = json<Record<string, string>>(db.kvGet(USED_KEY), {});
   const since = hoursAgo(24 * cfg.PUBLIC_REPEAT_DAYS);
-  return new Set(Object.entries(used).filter(([, at]) => at >= since).map(([k]) => k));
+  const out = new Set(Object.entries(used).filter(([, at]) => at >= since).map(([k]) => k));
+  for (const k of sentByHand(APPROVED_DIR, since.slice(0, 10))) out.add(k);
+  return out;
 }
 
 function rememberUsed(db: Db, cfg: Config, keys: string[]) {

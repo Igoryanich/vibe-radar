@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { issueProblems, weekday } from "../src/pipeline/public.ts";
+import { issueProblems, keysOfLink, sentByHand, weekday } from "../src/pipeline/public.ts";
 
 test("weekday: 2026-12-13 is Sunday", () => {
   assert.equal(weekday("2026-12-13"), 0);
@@ -20,4 +20,12 @@ test("issueProblems: project name with mcp is not jargon; any own link counts", 
   const urls = new Map([["gh:a/b-mcp", ["https://github.com/a/b-mcp", "https://b.dev"]]]);
   const text = "x\n🌍 <b>Г</b>\n🎬 <a href=\"https://x.com/1\">1</a>\n🎨 <a href=\"https://x.com/2\">2</a>\n🛠 <b>b-mcp</b> — навык <a href=\"https://b.dev\">сайт</a>";
   assert.deepEqual(issueProblems(text, { used: ["gh:a/b-mcp"], urls, news: 2, weekly: false }), []);
+});
+
+test("issues sent by hand count as used: GitHub repos, sites and news", () => {
+  assert.deepEqual(keysOfLink("https://github.com/AlexsJones/llmfit"), ["news:https://github.com/AlexsJones/llmfit", "gh:alexsjones/llmfit"]);
+  assert.ok(keysOfLink("https://www.no-slop-ui.dev").includes("web:no-slop-ui.dev"));
+  const used = sentByHand(new URL("../approved", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"), "2026-12-16");
+  assert.ok(used.has("gh:arjun988/blender-skills"));
+  assert.ok(!used.has("gh:maobao-ai/banana3-25d-parallax")); // only in the 13 Dec issue, before sinceDay
 });
