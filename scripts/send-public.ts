@@ -20,10 +20,15 @@ if (kind === "chat") {
   if (!ch.linked_chat_id) throw new Error("no chat linked to the channel");
   chatId = ch.linked_chat_id;
 }
-const youtube = /https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}/.exec(text)?.[0];
+const youtube = /https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})/.exec(text)?.[1];
 if (kind === "video" && !youtube) throw new Error("video post without a YouTube link");
-const msg = await tg.call<{ message_id: number }>("sendMessage", {
-  chat_id: chatId, text, parse_mode: "HTML",
-  link_preview_options: kind === "video" ? { url: youtube, prefer_large_media: true, show_above_text: true } : { is_disabled: true },
-});
-console.log("sent", file, "message_id", msg.message_id);
+// The cover goes in as a real photo: Telegram does not reliably build a link preview for a fresh video.
+const photo = `https://i.ytimg.com/vi/${youtube}/maxresdefault.jpg`;
+const editId = Number(process.env.EDIT_MESSAGE_ID || 0);   // set → change this published video post instead of sending a new one
+if (editId && kind !== "video") throw new Error("EDIT_MESSAGE_ID works only with a video post");
+const msg = editId
+  ? await tg.call<{ message_id: number }>("editMessageMedia", { chat_id: chatId, message_id: editId, media: { type: "photo", media: photo, caption: text, parse_mode: "HTML" } })
+  : kind === "video"
+    ? await tg.call<{ message_id: number }>("sendPhoto", { chat_id: chatId, photo, caption: text, parse_mode: "HTML" })
+    : await tg.call<{ message_id: number }>("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+console.log(editId ? "edited" : "sent", file, "message_id", msg.message_id);

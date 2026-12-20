@@ -7,6 +7,9 @@ on:
       file:
         description: "approved/public-YYYY-MM-DD.html"
         required: true
+      edit_message_id:
+        description: "Only to change a published video post: its message id"
+        required: false
 
 permissions:
   contents: read
@@ -18,6 +21,7 @@ jobs:
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       FILE: ${{ inputs.file }}
+      EDIT_MESSAGE_ID: ${{ inputs.edit_message_id }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
