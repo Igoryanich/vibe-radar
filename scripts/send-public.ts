@@ -46,7 +46,12 @@ if (kind === "video" && !youtube) throw new Error("video post without a YouTube 
 // The cover goes in as a real photo: Telegram does not reliably build a link preview for a fresh video.
 const photo = `https://i.ytimg.com/vi/${youtube}/maxresdefault.jpg`;
 const editId = Number(process.env.EDIT_MESSAGE_ID || 0);   // set → change this published video post instead of sending a new one
-if (editId && kind !== "video") throw new Error("EDIT_MESSAGE_ID works only with a video post or a public issue with a cover");
+if (editId && kind === "chat") {   // change this published chat message's text
+  await tg.call("editMessageText", { chat_id: chatId, message_id: editId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  console.log("edited", file, "message_id", editId);
+  process.exit(0);
+}
+if (editId && kind !== "video") throw new Error("EDIT_MESSAGE_ID works only with a video post, a chat message or a public issue with a cover");
 const msg = editId
   ? await tg.call<{ message_id: number }>("editMessageMedia", { chat_id: chatId, message_id: editId, media: { type: "photo", media: photo, caption: text, parse_mode: "HTML" } })
   : kind === "video"
