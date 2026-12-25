@@ -28,6 +28,12 @@ if (cover && existsSync(cover)) {
   const plain = caption.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   if (plain.length > 1024) throw new Error(`caption is ${plain.length} characters, Telegram allows 1024`);
   // Telegram fetches the picture itself from this public repository.
+  const editCaptionId = Number(process.env.EDIT_MESSAGE_ID || 0);   // set → change the caption of this published cover instead of sending
+  if (editCaptionId) {
+    await tg.call("editMessageCaption", { chat_id: chatId, message_id: editCaptionId, caption, parse_mode: "HTML" });
+    console.log("edited caption of message_id", editCaptionId);
+    process.exit(0);
+  }
   const url = `https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/${process.env.GITHUB_SHA}/${cover}`;
   const first = await tg.call<{ message_id: number }>("sendPhoto", { chat_id: chatId, photo: url, caption, parse_mode: "HTML" });
   console.log("sent", cover, "message_id", first.message_id);
@@ -40,7 +46,7 @@ if (kind === "video" && !youtube) throw new Error("video post without a YouTube 
 // The cover goes in as a real photo: Telegram does not reliably build a link preview for a fresh video.
 const photo = `https://i.ytimg.com/vi/${youtube}/maxresdefault.jpg`;
 const editId = Number(process.env.EDIT_MESSAGE_ID || 0);   // set → change this published video post instead of sending a new one
-if (editId && kind !== "video") throw new Error("EDIT_MESSAGE_ID works only with a video post");
+if (editId && kind !== "video") throw new Error("EDIT_MESSAGE_ID works only with a video post or a public issue with a cover");
 const msg = editId
   ? await tg.call<{ message_id: number }>("editMessageMedia", { chat_id: chatId, message_id: editId, media: { type: "photo", media: photo, caption: text, parse_mode: "HTML" } })
   : kind === "video"
