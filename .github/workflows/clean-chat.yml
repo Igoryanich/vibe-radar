@@ -1,0 +1,22 @@
+name: clean-chat
+
+# Manual: delete «X вступил / покинул» notices in the channel's chat right now (the radar cycle also does it every run).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: node scripts/clean-chat.ts
