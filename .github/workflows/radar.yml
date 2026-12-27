@@ -73,6 +73,12 @@ jobs:
       - name: Cycle
         run: node src/cli.ts cycle
 
+      # Owner 2026-12-27: remove «X вступил / покинул» notices from the channel's chat.
+      - name: Clean join/leave notices in the chat
+        if: always()
+        continue-on-error: true
+        run: node scripts/clean-chat.ts
+
       - name: Latest texts (log)
         if: always()
         run: node src/cli.ts posts 3 || true

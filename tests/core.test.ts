@@ -178,3 +178,16 @@ test("parseSkillsSh: one item per repo, linked to the repo; clone farms dropped"
   assert.equal(itemProjectKey(doc, false), "gh:dorm/doc-skill");
   assert.match(doc.text, /documentary \(900 installs\), maps \(300 installs\)/);
 });
+
+test("joinLeaveNotices: only join/leave service messages of the linked chat", async () => {
+  const { joinLeaveNotices } = await import("../src/chatclean.ts");
+  const chat = { id: -100 };
+  const updates = [
+    { update_id: 1, message: { message_id: 10, chat, new_chat_members: [{ id: 5 }] } },
+    { update_id: 2, message: { message_id: 11, chat, left_chat_member: { id: 5 } } },
+    { update_id: 3, message: { message_id: 12, chat } },
+    { update_id: 4, message: { message_id: 13, chat: { id: -200 }, new_chat_members: [{ id: 6 }] } },
+    { update_id: 5 },
+  ];
+  assert.deepEqual(joinLeaveNotices(updates, -100), [10, 11]);
+});
